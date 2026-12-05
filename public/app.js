@@ -243,8 +243,9 @@ function renderDeck() {
     openLightbox(it.type === "video" ? `<video src="${esc(it.media)}#t=${t.toFixed(2)}" controls autoplay loop playsinline></video>` : `<img src="${esc(it.media)}" alt="${esc(it.file)}" draggable="false">`);
   };
   $("#bExpand").onclick = e => { e.stopPropagation(); expand(); };
-  $("#card").addEventListener("click", e => {
-    if (it.type !== "image" || $("#card")._moved || e.target.closest(".cap, button")) return;
+  $("#card").addEventListener("dblclick", e => {
+    if (it.type !== "image" || e.target.closest(".cap, button")) return;
+    window.getSelection().removeAllRanges();
     expand();
   });
   if (it.mode !== "choose") enableSwipe($("#card"));
@@ -461,6 +462,30 @@ $("#importJson").onchange = async e => {
   } catch (err) { $("#settingsMsg").textContent = "ไฟล์ไม่ถูกต้อง: " + err.message; }
 };
 
+// ---------- tutorial ----------
+function showTutorial(after) {
+  const old = $("#tutorial"); if (old) old.remove();
+  const t = document.createElement("div");
+  t.id = "tutorial"; t.className = "tut";
+  t.innerHTML = `
+    <div class="tutbox">
+      <h2>วิธีรีวิว</h2>
+      <div class="tutdemo"><div class="democard"><span class="dstamp ok">ผ่าน</span><span class="dstamp no">ไม่ผ่าน</span></div></div>
+      <ol>
+        <li><b>ปัดการ์ดไปขวา</b> (หรือกด ✓ / ลูกศรขวา) = <span class="ok">ผ่าน</span><br><b>ปัดไปซ้าย</b> (หรือกด ✕ / ลูกศรซ้าย) = <span class="no">ไม่ผ่าน</span></li>
+        <li><b>ดับเบิลคลิก</b> (มือถือ: แตะสองครั้ง) ที่รูป หรือกดปุ่ม <b>⤢ ขยาย</b> = ขยายดู<br>กดรูปที่ขยายอีกครั้ง = ขนาดจริง เลื่อนดูรายละเอียดได้</li>
+        <li>ชิ้นที่ขึ้นว่า <span class="warn">รอเลือกแบบ</span> ให้กดปุ่ม <b>A B C D</b> ที่ต้องการ หรือแค่พิมพ์ความเห็นแล้วกด "ส่งแค่ความเห็น"</li>
+        <li><b>✏️ วาด / วง</b> = วาดลูกศร วงกลม หรือเส้น บอกว่าให้ย้ายหรือแก้ตรงไหน (วิดีโอ: หยุดที่เฟรมที่ต้องการก่อน)</li>
+        <li><b>ภาพรวม</b> (เมนูบนสุด) = ดูทุกชิ้นพร้อมผลโหวตและความเห็นของทุกคน</li>
+      </ol>
+      <button class="primary big" id="tutOk">เข้าใจแล้ว เริ่มเลย</button>
+      <p class="hint">เปิดดูอีกครั้งได้ที่ปุ่ม ? ด้านบน</p>
+    </div>`;
+  document.body.appendChild(t);
+  $("#tutOk").onclick = () => { LS.set("ar.tut", 1); t.remove(); if (after) after(); };
+}
+$("#help").onclick = () => showTutorial();
+
 // ---------- routing ----------
 function route() {
   const [path, qs] = location.hash.replace(/^#/, "").split("?");
@@ -490,7 +515,8 @@ async function boot(again) {
   }
   state.store = makeStore();
   await boot();
-  if (state.store.needsSetup) openSettings();
+  const needSetup = () => { if (state.store.needsSetup) openSettings(); };
+  if (!LS.get("ar.tut", 0)) showTutorial(needSetup); else needSetup();
   // pick up teammates' new comments every 45 s (not while typing)
   setInterval(async () => {
     if (document.hidden || state.store.kind !== "sheet" || document.activeElement?.id === "cmt" || $("#settings").open) return;
