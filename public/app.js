@@ -1,0 +1,464 @@
+"use strict";
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const VERDICT = { approve: "ผ่าน", reject: "ไม่ผ่าน" };
+
+const state = {
+  manifest: null,
+  store: null,
+  events: [],
+  byItem: new Map(),   // key -> { events: [], verdicts: Map(author -> verdict) }
+  deck: null,          // { cam, list, index, onlyTodo }
+  filter: { cam: "all", status: "all", q: "" },
+  pending: null,       // { key, drawing } drawn on the current card, sent with the next verdict/comment
+};
+
+// ---------- data ----------
+function index() {
+  state.byItem = new Map();
+  const sorted = [...state.events].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  for (const e of sorted) {
+    if (e.drawing && typeof e.drawing === "string") e.drawing = parseDrawing(e.drawing);
+    let r = state.byItem.get(e.item);
+    if (!r) state.byItem.set(e.item, r = { events: [], verdicts: new Map() });
+    r.events.push(e);
+    if (e.verdict) r.verdicts.set(e.author, e.verdict);
+  }
+}
+function rec(key) { return state.byItem.get(key) || { events: [], verdicts: new Map() }; }
+function tally(key) {
+  let a = 0, r = 0;
+  for (const v of rec(key).verdicts.values()) v === "approve" ? a++ : r++;
+  return { a, r };
+}
+function myVerdict(key) { return rec(key).verdicts.get(state.store.author()) || null; }
+function status(key) {
+  const { a, r } = tally(key);
+  if (!a && !r) return "none";
+  if (a && r) return "split";
+  return a ? "approve" : "reject";
+}
+function camById(id) { return state.manifest.cameras.find(c => c.id === id); }
+function itemByKey(key) {
+  for (const c of state.manifest.cameras) { const it = c.items.find(i => i.key === key); if (it) return [c, it]; }
+  return [null, null];
+}
+
+async function refresh(quiet) {
+  try {
+    state.events = await state.store.load();
+    index();
+    return true;
+  } catch (e) {
+    if (!quiet) toast("โหลดความเห็นไม่ได้: " + e.message, true);
+    return false;
+  }
+}
+
+// ---------- small UI helpers ----------
+let toastTimer;
+function toast(msg, bad) {
+  const t = $("#toast");
+  t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), bad ? 6000 : 2200);
+}
+function fmtTime(iso) {
+  const d = new Date(iso); if (isNaN(d)) return "";
+  return d.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function mediaHtml(it, { thumb = false, controls = true } = {}) {
+  if (it.type === "video") {
+    return thumb
+      ? `<video class="lazyvid" data-src="${esc(it.media)}#t=0.5" muted playsinline preload="none"></video><span class="vbadge">▶ วิดีโอ</span>`
+      : `<video src="${esc(it.media)}" ${controls ? "controls" : ""} loop muted playsinline autoplay preload="auto"></video>`;
+  }
+  return `<img src="${esc(thumb ? (it.thumb || it.media) : it.media)}" alt="${esc(it.file)}" ${thumb ? 'loading="lazy"' : ""} draggable="false">`;
+}
+function lazyVideos(root) {
+  const vids = root.querySelectorAll("video.lazyvid");
+  const io = new IntersectionObserver(entries => {
+    for (const en of entries) if (en.isIntersecting) {
+      const v = en.target; v.src = v.dataset.src; v.preload = "metadata"; io.unobserve(v);
+    }
+  }, { rootMargin: "300px" });
+  vids.forEach(v => io.observe(v));
+}
+function itemTitle(it) {
+  return `${it.anomaly ? `<b>${esc(it.anomaly)}</b> ` : ""}${it.title ? esc(it.title) + " · " : ""}<span class="lbl">${esc(it.label)}</span>`;
+}
+function thread(key, { compact = false } = {}) {
+  const r = rec(key);
+  const verdictChips = [...r.verdicts.entries()].map(([who, v]) =>
+    `<span class="chip ${v}">${v === "approve" ? "✓" : "✕"} ${esc(who)}</span>`).join("");
+  const [, it] = itemByKey(key);
+  const comments = r.events.filter(e => e.comment || e.drawing).map(e =>
+    `<li><span class="who-n">${esc(e.author)}</span>${e.verdict ? `<span class="mini ${e.verdict}">${VERDICT[e.verdict]}</span>` : ""}<span class="when">${fmtTime(e.at)}</span>${e.comment ? `<div class="ctext">${esc(e.comment)}</div>` : ""}${e.drawing && it ? `<button class="drawthumb" data-ev="${esc(e.id)}" title="ดูรูปวาดขนาดใหญ่">${annotatedHtml(it, e.drawing, { thumb: true })}</button>` : ""}</li>`).join("");
+  if (!verdictChips && !comments) return compact ? `<div class="thread none">ยังไม่มีใครรีวิว</div>` : "";
+  return `<div class="thread">${verdictChips ? `<div class="chips">${verdictChips}</div>` : ""}${comments ? `<ul class="comments">${comments}</ul>` : ""}</div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest(".drawthumb"); if (!b) return;
+  e.preventDefault();
+  const ev = state.events.find(x => x.id === b.dataset.ev); if (!ev) return;
+  const [, it] = itemByKey(ev.item); if (!it) return;
+  openLightbox(`<p class="lbcap">${esc(ev.author)} · ${esc(it.file)}${ev.comment ? " — " + esc(ev.comment) : ""}</p>${annotatedHtml(it, ev.drawing)}`);
+});
+function openLightbox(html) {
+  const lb = $("#lightbox");
+  $(".lb-body", lb).innerHTML = html;
+  lb.hidden = false;
+}
+$("#lightbox").addEventListener("click", e => {
+  if (e.target.closest(".lb-body img, .lb-body video, .lb-body .annot") && !e.target.closest(".lb-close")) return;
+  $("#lightbox").hidden = true; $(".lb-body").innerHTML = "";
+});
+
+// ---------- views ----------
+function setNav(name) {
+  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === name));
+}
+
+function viewHome() {
+  setNav("home");
+  const me = state.store.author();
+  const cards = state.manifest.cameras.map(c => {
+    const n = c.items.length;
+    const mine = c.items.filter(i => rec(i.key).verdicts.has(me)).length;
+    let a = 0, r = 0, none = 0;
+    for (const i of c.items) { const s = status(i.key); s === "none" ? none++ : s === "reject" ? r++ : s === "approve" ? a++ : (a++, r++); }
+    const cover = c.summaries[0] || c.items.find(i => i.type === "image") || c.items[0];
+    return `<a class="camcard ${n ? "" : "empty"}" href="${n ? `#/cam/${c.id}` : "#/"}">
+      <div class="cover">${cover ? mediaHtml(cover, { thumb: true }) : `<div class="nofile">ยังไม่มีไฟล์<br><small>วางไฟล์ใน review/${esc(c.folders[0])}/</small></div>`}<span class="camid">${esc(c.id)}</span></div>
+      <div class="caminfo"><h3>${esc(c.name)}</h3>
+        <div class="bar"><span style="width:${n ? (mine / n) * 100 : 0}%"></span></div>
+        <p>${n} ชิ้น · คุณรีวิวแล้ว ${mine}/${n}</p>
+        <p class="tiny"><span class="ok">✓ ${a}</span> <span class="no">✕ ${r}</span> <span>ยังไม่มีใครดู ${none}</span></p>
+      </div></a>`;
+  }).join("");
+  $("#view").innerHTML = `
+    ${state.store.needsSetup ? `<div class="banner">ยังไม่ได้ใส่ชื่อ / รหัสทีม — ความเห็นจะเก็บแค่ในเครื่องนี้ ทีมจะไม่เห็น <button id="openSet">ตั้งค่า</button></div>` : ""}
+    <section class="intro"><h1>เลือกกล้อง</h1><p>ปัดขวา / กด ✓ = ผ่าน · ปัดซ้าย / กด ✕ = ไม่ผ่าน · พิมพ์ความเห็นได้ทุกชิ้น</p></section>
+    <section class="cams">${cards}</section>
+    <p class="built">อัปเดตไฟล์ล่าสุด ${esc(state.manifest.built)}</p>`;
+  const b = $("#openSet"); if (b) b.onclick = openSettings;
+  lazyVideos($("#view"));
+}
+
+function viewDeck(camId, startKey) {
+  setNav("home");
+  const cam = camById(camId);
+  if (!cam) return (location.hash = "#/");
+  const onlyTodo = state.deck && state.deck.cam === camId ? state.deck.onlyTodo : false;
+  const me = state.store.author();
+  const list = onlyTodo ? cam.items.filter(i => !rec(i.key).verdicts.has(me)) : cam.items.slice();
+  let idx = 0;
+  if (startKey) { const k = list.findIndex(i => i.key === startKey); if (k >= 0) idx = k; }
+  else if (state.deck && state.deck.cam === camId) idx = Math.min(state.deck.index, Math.max(0, list.length - 1));
+  state.deck = { cam: camId, list, index: idx, onlyTodo };
+  renderDeck();
+}
+
+function renderDeck() {
+  const d = state.deck, cam = camById(d.cam);
+  const it = d.list[d.index];
+  const sums = cam.summaries.map((s, i) => `<button class="ghost" data-sum="${i}">หน้าสรุป${cam.summaries.length > 1 ? " " + (i + 1) : ""}</button>`).join("");
+  let body;
+  if (!it) {
+    body = `<div class="done"><h2>${d.onlyTodo ? "รีวิวครบทุกชิ้นแล้ว 🎉" : d.list.length ? "ถึงชิ้นสุดท้ายแล้ว" : "ไม่มีไฟล์"}</h2>
+      ${d.list.length && !d.onlyTodo ? `<p><button class="ghost" id="bRestart">เริ่มจากชิ้นแรกอีกครั้ง</button></p>` : ""}
+      <p><a href="#/all?cam=${esc(cam.id)}">ดูภาพรวมของ ${esc(cam.id)}</a></p></div>`;
+  } else {
+    const mv = myVerdict(it.key);
+    body = `
+    <div class="card-wrap">
+      <div class="card" id="card" data-type="${it.type}">
+        <div class="stamp approve">ผ่าน</div><div class="stamp reject">ไม่ผ่าน</div>
+        <div class="media">${mediaHtml(it)}</div>
+        <div class="cap">${itemTitle(it)}${mv ? `<span class="mine ${mv}">คุณให้: ${VERDICT[mv]}</span>` : ""}
+          <div class="fname">${esc(it.key)}</div></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="act no" id="bNo" title="ไม่ผ่าน (←)">✕</button>
+      <div class="cbox">
+        ${hasPending(it.key) ? `<div class="pend">${annotatedHtml(it, state.pending.drawing, { thumb: true })}<span>มีรูปวาดแนบไปกับความเห็นนี้</span><button class="ghost" id="bDrawDel">ลบรูปวาด</button></div>` : ""}
+        <textarea id="cmt" rows="2" placeholder="ความเห็น (ไม่บังคับ) — เช่น ขนาดใหญ่ไป, ชอบเวอร์ชันนี้"></textarea>
+        <div class="row small"><button class="ghost" id="bBack">← ย้อน</button><button class="ghost" id="bDraw">✏️ วาด / วง</button><button class="ghost" id="bSay">ส่งแค่ความเห็น</button><button class="ghost" id="bSkip">ข้าม →</button></div>
+      </div>
+      <button class="act yes" id="bYes" title="ผ่าน (→)">✓</button>
+    </div>
+    <div class="others"><h4>ความเห็นทั้งหมดของชิ้นนี้</h4>${thread(it.key, { compact: true })}</div>`;
+  }
+  $("#view").innerHTML = `
+    <div class="deckbar">
+      <a href="#/" class="ghost">← กล้อง</a>
+      <h2>${esc(cam.id)} ${esc(cam.name)}</h2>
+      <span class="prog">${d.list.length ? d.index + 1 : 0}/${d.list.length}</span>
+      <label class="todo"><input type="checkbox" id="onlyTodo" ${d.onlyTodo ? "checked" : ""}> เฉพาะที่ฉันยังไม่รีวิว</label>
+      ${sums}
+    </div>${body}`;
+  $("#onlyTodo").onchange = e => { state.deck.onlyTodo = e.target.checked; state.deck.index = 0; viewDeck(cam.id); };
+  document.querySelectorAll("[data-sum]").forEach(b => b.onclick = () => openLightbox(mediaHtml(cam.summaries[+b.dataset.sum])));
+  if (!it) { const r = $("#bRestart"); if (r) r.onclick = () => { d.index = 0; renderDeck(); }; return; }
+  $("#bYes").onclick = () => decide("approve");
+  $("#bNo").onclick = () => decide("reject");
+  $("#bSkip").onclick = () => step(1);
+  $("#bBack").onclick = () => step(-1);
+  $("#bSay").onclick = () => decide(null);
+  $("#bDraw").onclick = async () => {
+    const v = $(".card video"), keep = $("#cmt").value;
+    if (v) v.pause();
+    const d = await openDrawEditor(it, { time: v ? v.currentTime : 0, existing: hasPending(it.key) ? state.pending.drawing : null });
+    if (d === null) return;
+    state.pending = d.s.length ? { key: it.key, drawing: d } : null;
+    renderDeck();
+    $("#cmt").value = keep;
+  };
+  const del = $("#bDrawDel"); if (del) del.onclick = () => { const keep = $("#cmt").value; state.pending = null; renderDeck(); $("#cmt").value = keep; };
+  $(".card .media").addEventListener("dblclick", () => openLightbox(mediaHtml(it)));
+  enableSwipe($("#card"));
+}
+
+function hasPending(key) { return !!(state.pending && state.pending.key === key && state.pending.drawing.s.length); }
+
+function step(n) {
+  const d = state.deck;
+  d.index = Math.max(0, Math.min(d.list.length, d.index + n));
+  if (d.index >= d.list.length && !d.onlyTodo) d.index = d.list.length - 1;
+  renderDeck();
+}
+
+let busy = false;
+async function decide(verdict) {
+  if (busy) return;
+  const d = state.deck, it = d.list[d.index], cam = camById(d.cam);
+  const comment = $("#cmt").value.trim();
+  const drawing = hasPending(it.key) ? state.pending.drawing : null;
+  if (!verdict && !comment && !drawing) return toast("พิมพ์ความเห็นหรือวาดก่อน");
+  if (state.store.kind === "local" && !state.store.author()) { openSettings(); return toast("ตั้งชื่อก่อนนะ"); }
+  busy = true;
+  const card = $("#card");
+  if (verdict) card.classList.add("fly-" + verdict);
+  try {
+    const ev = await state.store.add({ item: it.key, camera: cam.id, verdict, comment, drawing });
+    if (drawing) state.pending = null;
+    state.events.push(ev); index();
+    toast(verdict ? `${VERDICT[verdict]} · ${it.anomaly || it.file}` : "ส่งความเห็นแล้ว");
+    if (verdict) {
+      if (d.onlyTodo) { d.list.splice(d.index, 1); } else d.index++;
+      if (!d.onlyTodo && d.index >= d.list.length) d.index = d.list.length; // shows "done"
+    }
+    setTimeout(renderDeck, verdict ? 180 : 0);
+  } catch (e) {
+    card.classList.remove("fly-approve", "fly-reject");
+    toast("บันทึกไม่ได้: " + e.message, true);
+  } finally { setTimeout(() => (busy = false), 200); }
+}
+
+function enableSwipe(card) {
+  let x0 = null, y0 = 0, dx = 0, id = null;
+  const isVideo = card.dataset.type === "video";
+  card.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    if (isVideo && e.target.tagName === "VIDEO") {
+      const r = e.target.getBoundingClientRect();
+      if (e.clientY > r.bottom - 56) return; // leave the video controls alone
+    }
+    x0 = e.clientX; y0 = e.clientY; dx = 0; id = e.pointerId;
+    card.setPointerCapture(id); card.classList.add("dragging");
+  });
+  card.addEventListener("pointermove", e => {
+    if (x0 === null || e.pointerId !== id) return;
+    dx = e.clientX - x0;
+    const dy = e.clientY - y0;
+    card.style.transform = `translate(${dx}px, ${dy * 0.15}px) rotate(${dx / 18}deg)`;
+    card.style.setProperty("--a", Math.min(1, Math.abs(dx) / 120));
+    card.classList.toggle("lean-approve", dx > 20);
+    card.classList.toggle("lean-reject", dx < -20);
+  });
+  const end = e => {
+    if (x0 === null || e.pointerId !== id) return;
+    x0 = null; card.classList.remove("dragging");
+    if (Math.abs(dx) > 110) { card.style.transform = ""; decide(dx > 0 ? "approve" : "reject"); }
+    else {
+      card.style.transform = ""; card.classList.remove("lean-approve", "lean-reject");
+      if (Math.abs(dx) < 4 && isVideo && e.target.tagName === "VIDEO") { const v = e.target; v.paused ? v.play() : v.pause(); }
+    }
+  };
+  card.addEventListener("pointerup", end);
+  card.addEventListener("pointercancel", end);
+}
+
+document.addEventListener("keydown", e => {
+  if (!state.deck || !location.hash.startsWith("#/cam/") || $(".drawer")) return;
+  if (e.target.closest("textarea, input, dialog")) {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.id === "cmt") { e.preventDefault(); decide(null); }
+    return;
+  }
+  if (e.key === "ArrowRight") decide("approve");
+  else if (e.key === "ArrowLeft") decide("reject");
+  else if (e.key === "ArrowDown" || e.key === "j") step(1);
+  else if (e.key === "ArrowUp" || e.key === "k") step(-1);
+});
+
+function viewAll(params) {
+  setNav("all");
+  const f = state.filter;
+  if (params.get("cam")) f.cam = params.get("cam");
+  const cams = state.manifest.cameras;
+  const chip = (val, label, cur, attr) => `<button class="fchip ${cur === val ? "on" : ""}" data-${attr}="${esc(val)}">${label}</button>`;
+  const q = f.q.toLowerCase();
+  let total = 0;
+  const sections = cams.filter(c => f.cam === "all" || c.id === f.cam).map(c => {
+    const groups = new Map();
+    for (const it of c.items) {
+      const st = status(it.key);
+      if (f.status !== "all" && st !== f.status) continue;
+      if (q && !(`${it.key} ${it.title} ${it.label} ` + rec(it.key).events.map(e => e.comment + " " + e.author).join(" ")).toLowerCase().includes(q)) continue;
+      const g = it.anomaly || "อื่นๆ";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(it);
+      total++;
+    }
+    if (!groups.size) return "";
+    const gh = [...groups.entries()].map(([g, items]) => `
+      <div class="group"><h4>${esc(g)}${items[0].title ? " · " + esc(items[0].title) : ""}</h4>
+      ${items.map(it => {
+        const t = tally(it.key), st = status(it.key);
+        return `<div class="row-item st-${st}">
+          <a class="thumb" href="#/cam/${esc(c.id)}?i=${encodeURIComponent(it.key)}" title="เปิดรีวิวชิ้นนี้">${mediaHtml(it, { thumb: true })}</a>
+          <div class="rinfo"><div class="rname">${esc(it.file)}</div>
+            <div class="tally"><span class="ok">✓ ${t.a}</span><span class="no">✕ ${t.r}</span>${st === "split" ? `<span class="split">เห็นไม่ตรงกัน</span>` : ""}</div>
+            ${thread(it.key, { compact: true })}
+          </div></div>`;
+      }).join("")}</div>`).join("");
+    return `<section class="camsec"><h3>${esc(c.id)} ${esc(c.name)}</h3>${gh}</section>`;
+  }).join("");
+
+  $("#view").innerHTML = `
+    <section class="intro"><h1>ภาพรวม</h1><p>ทุกชิ้น ทุกกล้อง พร้อมผลโหวตและความเห็นที่ผ่านมา</p></section>
+    <div class="filters">
+      <div>${chip("all", "ทุกกล้อง", f.cam, "cam")}${cams.map(c => chip(c.id, `${c.id} ${esc(c.name)}`, f.cam, "cam")).join("")}</div>
+      <div>${chip("all", "ทั้งหมด", f.status, "st")}${chip("approve", "ผ่าน", f.status, "st")}${chip("reject", "ไม่ผ่าน", f.status, "st")}${chip("split", "เห็นไม่ตรงกัน", f.status, "st")}${chip("none", "ยังไม่มีใครรีวิว", f.status, "st")}</div>
+      <div class="row"><input id="q" type="search" placeholder="ค้นหา ชื่อไฟล์ / ความเห็น / คน" value="${esc(f.q)}">
+        <button class="ghost" id="csv">ดาวน์โหลด CSV</button><button class="ghost" id="reload">โหลดใหม่</button></div>
+    </div>
+    <p class="count">${total} ชิ้น</p>
+    ${sections || `<p class="empty">ไม่มีชิ้นที่ตรงกับตัวกรอง</p>`}`;
+  document.querySelectorAll("[data-cam]").forEach(b => b.onclick = () => { f.cam = b.dataset.cam; history.replaceState(null, "", "#/all"); viewAll(new URLSearchParams()); });
+  document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { f.status = b.dataset.st; viewAll(new URLSearchParams()); });
+  const qi = $("#q");
+  qi.oninput = () => { f.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { viewAll(new URLSearchParams()); const n = $("#q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  $("#csv").onclick = downloadCsv;
+  $("#reload").onclick = async () => { if (await refresh()) { toast("โหลดใหม่แล้ว"); viewAll(new URLSearchParams()); } };
+  lazyVideos($("#view"));
+}
+
+function downloadCsv() {
+  const rows = [["camera", "anomaly", "file", "approve", "reject", "verdicts", "comments"]];
+  for (const c of state.manifest.cameras) for (const it of c.items) {
+    const t = tally(it.key), r = rec(it.key);
+    rows.push([c.id, it.anomaly || "", it.key, t.a, t.r,
+      [...r.verdicts.entries()].map(([w, v]) => `${w}:${VERDICT[v]}`).join("; "),
+      r.events.filter(e => e.comment || e.drawing).map(e => `${e.author}: ${e.comment}${e.drawing ? " [มีรูปวาด]" : ""}`).join(" | ")]);
+  }
+  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = `anomaly-review-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
+// ---------- settings ----------
+function openSettings() {
+  const dlg = $("#settings"), f = dlg.querySelector("form");
+  const cfg = window.REVIEW_CONFIG || {};
+  f.mode.value = state.store.kind === "sheet" || state.store.needsSetup ? "sheet" : "local";
+  f.name.value = LS.get("ar.name", "");
+  f.code.value = LS.get("ar.code", "");
+  f.sheetUrl.value = LS.get("ar.sheetUrl", "") || cfg.sheetUrl || "";
+  $("#settingsMsg").textContent = "";
+  const sync = () => dlg.querySelectorAll("fieldset").forEach(fs => fs.hidden = fs.dataset.for !== f.mode.value);
+  f.querySelectorAll("[name=mode]").forEach(r => r.onchange = sync); sync();
+  dlg.showModal();
+}
+function readSettings() {
+  const f = $("#settings form");
+  return { mode: f.mode.value, name: f.name.value.trim(), code: f.code.value.trim(), url: f.sheetUrl.value.trim() };
+}
+$("#who").onclick = openSettings;
+$("#testConn").onclick = async () => {
+  const s = readSettings(), msg = $("#settingsMsg");
+  if (s.mode !== "sheet") return (msg.textContent = "โหมดในเครื่องไม่ต้องทดสอบ");
+  if (!s.name || !s.code || !s.url) return (msg.textContent = "กรอกชื่อ รหัสทีม และลิงก์ Sheet ให้ครบ");
+  msg.textContent = "กำลังทดสอบ…";
+  try {
+    await new SheetStore(s).test();
+    msg.textContent = "เชื่อมได้ ✓";
+  } catch (e) { msg.textContent = "เชื่อมไม่ได้: " + e.message; }
+};
+$("#settings").addEventListener("close", async () => {
+  if ($("#settings").returnValue !== "save") return;
+  const s = readSettings();
+  LS.set("ar.mode", s.mode);
+  LS.set("ar.name", s.name);
+  if (s.mode === "sheet") {
+    LS.set("ar.code", s.code);
+    const cfgUrl = (window.REVIEW_CONFIG || {}).sheetUrl || "";
+    LS.set("ar.sheetUrl", s.url && s.url !== cfgUrl ? s.url : "");
+  }
+  state.store = makeStore();
+  await boot(true);
+});
+$("#exportJson").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(LS.get("ar.events", []), null, 1)], { type: "application/json" }));
+  a.download = `anomaly-review-${LS.get("ar.name", "me")}-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+};
+$("#importJson").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const n = new LocalStore().importEvents(JSON.parse(await file.text()));
+    $("#settingsMsg").textContent = `นำเข้า ${n} รายการ`;
+    if (state.store.kind === "local") { await refresh(); route(); }
+  } catch (err) { $("#settingsMsg").textContent = "ไฟล์ไม่ถูกต้อง: " + err.message; }
+};
+
+// ---------- routing ----------
+function route() {
+  const [path, qs] = location.hash.replace(/^#/, "").split("?");
+  const params = new URLSearchParams(qs || "");
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "cam" && parts[1]) viewDeck(parts[1], params.get("i"));
+  else if (parts[0] === "all") viewAll(params);
+  else { state.deck = null; viewHome(); }
+}
+window.addEventListener("hashchange", () => { $("#lightbox").hidden = true; $(".lb-body").innerHTML = ""; route(); });
+
+async function boot(again) {
+  $("#who").textContent = "…";
+  const ok = await refresh();
+  $("#who").textContent = (ok ? "" : "⚠ ") + state.store.label();
+  $("#who").classList.toggle("warn", !ok || !!state.store.needsSetup);
+  if (again) state.deck = null;
+  route();
+}
+
+(async function main() {
+  try {
+    state.manifest = await (await fetch("manifest.json", { cache: "no-cache" })).json();
+  } catch (e) {
+    $("#view").innerHTML = `<p class="empty">โหลด manifest.json ไม่ได้ — รัน tools/review_site/build.py ก่อน</p>`;
+    return;
+  }
+  state.store = makeStore();
+  await boot();
+  if (state.store.needsSetup) openSettings();
+  // pick up teammates' new comments every 45 s (not while typing)
+  setInterval(async () => {
+    if (document.hidden || state.store.kind !== "sheet" || document.activeElement?.id === "cmt" || $("#settings").open) return;
+    if (await refresh(true) && location.hash.startsWith("#/all")) viewAll(new URLSearchParams());
+  }, 45000);
+})();

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>กะสอง · รีวิวความผิดปกติ</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">กะสอง <span>· รีวิวความผิดปกติ</span></a>
+  <nav>
+    <a href="#/" data-nav="home">กล้อง</a>
+    <a href="#/all" data-nav="all">ภาพรวม</a>
+    <button id="who" class="who" title="ตั้งค่า / เปลี่ยนชื่อ"></button>
+  </nav>
+</header>
+
+<main id="view"></main>
+
+<div id="lightbox" class="lightbox" hidden>
+  <button class="lb-close" aria-label="ปิด">✕</button>
+  <div class="lb-body"></div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="settings">
+    <h2>ที่เก็บความเห็น</h2>
+    <label>ชื่อของคุณ (ทีมจะเห็นชื่อนี้) <input name="name" autocomplete="nickname" placeholder="เช่น ต้น"></label>
+    <label class="radio"><input type="radio" name="mode" value="sheet"> แชร์กับทีม (เก็บใน Google Sheet ของทีม)</label>
+    <label class="radio"><input type="radio" name="mode" value="local"> เก็บในเครื่องนี้อย่างเดียว (ทีมไม่เห็น)</label>
+
+    <fieldset data-for="sheet">
+      <label>รหัสทีม <input name="code" type="password" autocomplete="off" placeholder="ขอจากหัวหน้าทีม"></label>
+      <details><summary class="hint">ขั้นสูง: ลิงก์ Apps Script</summary>
+        <label><input name="sheetUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      </details>
+      <p class="hint">ไม่ต้องมีบัญชีอะไร ใส่ชื่อกับรหัสทีมครั้งเดียว เบราว์เซอร์จะจำไว้</p>
+    </fieldset>
+
+    <fieldset data-for="local">
+      <div class="row">
+        <button type="button" id="exportJson">ส่งออก JSON</button>
+        <label class="filebtn">นำเข้า JSON <input type="file" id="importJson" accept="application/json" hidden></label>
+      </div>
+    </fieldset>
+
+    <p id="settingsMsg" class="msg"></p>
+    <div class="row end">
+      <button type="button" id="testConn">ทดสอบ</button>
+      <button value="cancel">ยกเลิก</button>
+      <button value="save" class="primary">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="store.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
