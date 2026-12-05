@@ -175,3 +175,16 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .dbox img, .dbox video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .dhint { text-align: center; color: var(--dim); font-size: 13px; margin: 0; }
+
+/* choose-a-variant cards */
+.picks { display: flex; gap: 10px; margin-bottom: 6px; }
+.pickbtn { flex: 1; height: 56px; font-size: 24px; font-weight: 700; border-radius: 12px; border: 2px solid var(--line); }
+.pickbtn:hover { border-color: var(--acc); }
+.pickbtn.on { border-color: var(--acc); background: rgba(154,208,255,.18); color: var(--acc); }
+.pickhint { margin: 0 0 8px; color: var(--dim); font-size: 13px; }
+.modetag { margin-left: 8px; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: rgba(226,163,54,.18); color: var(--warn); }
+.modetag.ok { background: rgba(63,191,127,.18); color: var(--ok); }
+.mine.pick, .chip.pick { background: rgba(154,208,255,.18); color: var(--acc); }
+.mini.pick { color: var(--acc); border: 1px solid var(--acc); }
+.pickn { color: var(--dim); } .pickn.has { color: var(--acc); font-weight: 700; }
+.row-item.st-chosen { border-left-color: var(--acc); }

@@ -3,6 +3,11 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const VERDICT = { approve: "ผ่าน", reject: "ไม่ผ่าน" };
+const LETTERS = ["A", "B", "C", "D"];
+const isPick = v => typeof v === "string" && v.startsWith("pick:");
+const vLabel = v => (isPick(v) ? "เลือก " + v.slice(5) : VERDICT[v] || "");
+const vMark = v => (v === "approve" ? "✓" : v === "reject" ? "✕" : "★");
+const vClass = v => (isPick(v) ? "pick" : v);
 
 const state = {
   manifest: null,
@@ -23,19 +28,24 @@ function index() {
     let r = state.byItem.get(e.item);
     if (!r) state.byItem.set(e.item, r = { events: [], verdicts: new Map() });
     r.events.push(e);
-    if (e.verdict) r.verdicts.set(e.author, e.verdict);
+    const v = e.choice ? "pick:" + e.choice : e.verdict;
+    if (v) r.verdicts.set(e.author, v);
   }
 }
 function rec(key) { return state.byItem.get(key) || { events: [], verdicts: new Map() }; }
 function tally(key) {
   let a = 0, r = 0;
-  for (const v of rec(key).verdicts.values()) v === "approve" ? a++ : r++;
-  return { a, r };
+  const picks = {};
+  for (const v of rec(key).verdicts.values()) {
+    if (v === "approve") a++; else if (v === "reject") r++; else if (isPick(v)) picks[v.slice(5)] = (picks[v.slice(5)] || 0) + 1;
+  }
+  return { a, r, picks, p: Object.values(picks).reduce((x, y) => x + y, 0) };
 }
 function myVerdict(key) { return rec(key).verdicts.get(state.store.author()) || null; }
 function status(key) {
-  const { a, r } = tally(key);
-  if (!a && !r) return "none";
+  const { a, r, p } = tally(key);
+  if (!a && !r && !p) return "none";
+  if (!a && !r) return "chosen";
   if (a && r) return "split";
   return a ? "approve" : "reject";
 }
@@ -90,10 +100,10 @@ function itemTitle(it) {
 function thread(key, { compact = false } = {}) {
   const r = rec(key);
   const verdictChips = [...r.verdicts.entries()].map(([who, v]) =>
-    `<span class="chip ${v}">${v === "approve" ? "✓" : "✕"} ${esc(who)}</span>`).join("");
+    `<span class="chip ${vClass(v)}">${vMark(v)} ${isPick(v) ? esc(who) + " เลือก " + esc(v.slice(5)) : esc(who)}</span>`).join("");
   const [, it] = itemByKey(key);
-  const comments = r.events.filter(e => e.comment || e.drawing).map(e =>
-    `<li><span class="who-n">${esc(e.author)}</span>${e.verdict ? `<span class="mini ${e.verdict}">${VERDICT[e.verdict]}</span>` : ""}<span class="when">${fmtTime(e.at)}</span>${e.comment ? `<div class="ctext">${esc(e.comment)}</div>` : ""}${e.drawing && it ? `<button class="drawthumb" data-ev="${esc(e.id)}" title="ดูรูปวาดขนาดใหญ่">${annotatedHtml(it, e.drawing, { thumb: true })}</button>` : ""}</li>`).join("");
+  const comments = r.events.filter(e => e.comment || e.drawing || e.choice).map(e =>
+    `<li><span class="who-n">${esc(e.author)}</span>${e.verdict ? `<span class="mini ${e.verdict}">${VERDICT[e.verdict]}</span>` : e.choice ? `<span class="mini pick">เลือก ${esc(e.choice)}</span>` : ""}<span class="when">${fmtTime(e.at)}</span>${e.comment ? `<div class="ctext">${esc(e.comment)}</div>` : ""}${e.drawing && it ? `<button class="drawthumb" data-ev="${esc(e.id)}" title="ดูรูปวาดขนาดใหญ่">${annotatedHtml(it, e.drawing, { thumb: true })}</button>` : ""}</li>`).join("");
   if (!verdictChips && !comments) return compact ? `<div class="thread none">ยังไม่มีใครรีวิว</div>` : "";
   return `<div class="thread">${verdictChips ? `<div class="chips">${verdictChips}</div>` : ""}${comments ? `<ul class="comments">${comments}</ul>` : ""}</div>`;
 }
@@ -125,8 +135,8 @@ function viewHome() {
   const cards = state.manifest.cameras.map(c => {
     const n = c.items.length;
     const mine = c.items.filter(i => rec(i.key).verdicts.has(me)).length;
-    let a = 0, r = 0, none = 0;
-    for (const i of c.items) { const s = status(i.key); s === "none" ? none++ : s === "reject" ? r++ : s === "approve" ? a++ : (a++, r++); }
+    let a = 0, r = 0, none = 0, ch = 0;
+    for (const i of c.items) { const s = status(i.key); s === "none" ? none++ : s === "chosen" ? ch++ : s === "reject" ? r++ : s === "approve" ? a++ : (a++, r++); }
     const cover = c.summaries[0] || c.items.find(i => i.type === "image") || c.items[0];
     return `<a class="camcard ${n ? "" : "empty"}" href="${n ? `#/cam/${c.id}` : "#/"}">
       <div class="cover">${cover ? mediaHtml(cover, { thumb: true }) : `<div class="nofile">ยังไม่มีไฟล์<br><small>วางไฟล์ใน review/${esc(c.folders[0])}/</small></div>`}<span class="camid">${esc(c.id)}</span></div>
@@ -170,23 +180,29 @@ function renderDeck() {
       <p><a href="#/all?cam=${esc(cam.id)}">ดูภาพรวมของ ${esc(cam.id)}</a></p></div>`;
   } else {
     const mv = myVerdict(it.key);
+    const choose = it.mode === "choose";
+    const mineTag = mv ? `<span class="mine ${vClass(mv)}">คุณ${isPick(mv) ? "" : "ให้"}: ${vLabel(mv)}</span>` : "";
+    const modeTag = choose ? `<span class="modetag">รอเลือกแบบ</span>` : it.pick ? `<span class="modetag ok">แบบที่เลือกไว้: ${esc(it.pick)}</span>` : "";
+    const pickRow = choose ? `<div class="picks">${LETTERS.map(L => `<button class="pickbtn ${mv === "pick:" + L ? "on" : ""}" data-pick="${L}">${L}</button>`).join("")}</div>
+        <p class="pickhint">เลือกแบบที่จะเอา หรือไม่เลือกก็ได้ แล้วพิมพ์ความเห็น / วาดแล้วกด "ส่งแค่ความเห็น"</p>` : "";
     body = `
     <div class="card-wrap">
       <div class="card" id="card" data-type="${it.type}">
         <div class="stamp approve">ผ่าน</div><div class="stamp reject">ไม่ผ่าน</div>
         <div class="media">${mediaHtml(it)}</div>
-        <div class="cap">${itemTitle(it)}${mv ? `<span class="mine ${mv}">คุณให้: ${VERDICT[mv]}</span>` : ""}
+        <div class="cap">${itemTitle(it)}${modeTag}${mineTag}
           <div class="fname">${esc(it.key)}</div></div>
       </div>
     </div>
     <div class="actions">
-      <button class="act no" id="bNo" title="ไม่ผ่าน (←)">✕</button>
+      ${choose ? "" : `<button class="act no" id="bNo" title="ไม่ผ่าน (←)">✕</button>`}
       <div class="cbox">
+        ${pickRow}
         ${hasPending(it.key) ? `<div class="pend">${annotatedHtml(it, state.pending.drawing, { thumb: true })}<span>มีรูปวาดแนบไปกับความเห็นนี้</span><button class="ghost" id="bDrawDel">ลบรูปวาด</button></div>` : ""}
         <textarea id="cmt" rows="2" placeholder="ความเห็น (ไม่บังคับ) — เช่น ขนาดใหญ่ไป, ชอบเวอร์ชันนี้"></textarea>
         <div class="row small"><button class="ghost" id="bBack">← ย้อน</button><button class="ghost" id="bDraw">✏️ วาด / วง</button><button class="ghost" id="bSay">ส่งแค่ความเห็น</button><button class="ghost" id="bSkip">ข้าม →</button></div>
       </div>
-      <button class="act yes" id="bYes" title="ผ่าน (→)">✓</button>
+      ${choose ? "" : `<button class="act yes" id="bYes" title="ผ่าน (→)">✓</button>`}
     </div>
     <div class="others"><h4>ความเห็นทั้งหมดของชิ้นนี้</h4>${thread(it.key, { compact: true })}</div>`;
   }
@@ -201,8 +217,8 @@ function renderDeck() {
   $("#onlyTodo").onchange = e => { state.deck.onlyTodo = e.target.checked; state.deck.index = 0; viewDeck(cam.id); };
   document.querySelectorAll("[data-sum]").forEach(b => b.onclick = () => openLightbox(mediaHtml(cam.summaries[+b.dataset.sum])));
   if (!it) { const r = $("#bRestart"); if (r) r.onclick = () => { d.index = 0; renderDeck(); }; return; }
-  $("#bYes").onclick = () => decide("approve");
-  $("#bNo").onclick = () => decide("reject");
+  if ($("#bYes")) { $("#bYes").onclick = () => decide("approve"); $("#bNo").onclick = () => decide("reject"); }
+  document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => decide(null, b.dataset.pick));
   $("#bSkip").onclick = () => step(1);
   $("#bBack").onclick = () => step(-1);
   $("#bSay").onclick = () => decide(null);
@@ -217,7 +233,7 @@ function renderDeck() {
   };
   const del = $("#bDrawDel"); if (del) del.onclick = () => { const keep = $("#cmt").value; state.pending = null; renderDeck(); $("#cmt").value = keep; };
   $(".card .media").addEventListener("dblclick", () => openLightbox(mediaHtml(it)));
-  enableSwipe($("#card"));
+  if (it.mode !== "choose") enableSwipe($("#card"));
 }
 
 function hasPending(key) { return !!(state.pending && state.pending.key === key && state.pending.drawing.s.length); }
@@ -230,22 +246,24 @@ function step(n) {
 }
 
 let busy = false;
-async function decide(verdict) {
+async function decide(verdict, choice = null) {
   if (busy) return;
   const d = state.deck, it = d.list[d.index], cam = camById(d.cam);
+  if (it.mode === "choose" && verdict) return toast("ชิ้นนี้ให้เลือกแบบ A–D หรือส่งแค่ความเห็น");
   const comment = $("#cmt").value.trim();
   const drawing = hasPending(it.key) ? state.pending.drawing : null;
-  if (!verdict && !comment && !drawing) return toast("พิมพ์ความเห็นหรือวาดก่อน");
+  if (!verdict && !choice && !comment && !drawing) return toast("พิมพ์ความเห็นหรือวาดก่อน");
   if (state.store.kind === "local" && !state.store.author()) { openSettings(); return toast("ตั้งชื่อก่อนนะ"); }
   busy = true;
   const card = $("#card");
   if (verdict) card.classList.add("fly-" + verdict);
+  const advance = verdict || choice;
   try {
-    const ev = await state.store.add({ item: it.key, camera: cam.id, verdict, comment, drawing });
+    const ev = await state.store.add({ item: it.key, camera: cam.id, verdict, choice, comment, drawing });
     if (drawing) state.pending = null;
     state.events.push(ev); index();
-    toast(verdict ? `${VERDICT[verdict]} · ${it.anomaly || it.file}` : "ส่งความเห็นแล้ว");
-    if (verdict) {
+    toast(choice ? `เลือกแบบ ${choice} · ${it.anomaly || it.file}` : verdict ? `${VERDICT[verdict]} · ${it.anomaly || it.file}` : "ส่งความเห็นแล้ว");
+    if (advance) {
       if (d.onlyTodo) { d.list.splice(d.index, 1); } else d.index++;
       if (!d.onlyTodo && d.index >= d.list.length) d.index = d.list.length; // shows "done"
     }
@@ -296,7 +314,10 @@ document.addEventListener("keydown", e => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.id === "cmt") { e.preventDefault(); decide(null); }
     return;
   }
-  if (e.key === "ArrowRight") decide("approve");
+  const cur = state.deck.list[state.deck.index];
+  if (cur && cur.mode === "choose" && /^[a-d]$/i.test(e.key)) decide(null, e.key.toUpperCase());
+  else if (cur && cur.mode === "choose" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) step(e.key === "ArrowRight" ? 1 : -1);
+  else if (e.key === "ArrowRight") decide("approve");
   else if (e.key === "ArrowLeft") decide("reject");
   else if (e.key === "ArrowDown" || e.key === "j") step(1);
   else if (e.key === "ArrowUp" || e.key === "k") step(-1);
@@ -329,7 +350,7 @@ function viewAll(params) {
         return `<div class="row-item st-${st}">
           <a class="thumb" href="#/cam/${esc(c.id)}?i=${encodeURIComponent(it.key)}" title="เปิดรีวิวชิ้นนี้">${mediaHtml(it, { thumb: true })}</a>
           <div class="rinfo"><div class="rname">${esc(it.file)}</div>
-            <div class="tally"><span class="ok">✓ ${t.a}</span><span class="no">✕ ${t.r}</span>${st === "split" ? `<span class="split">เห็นไม่ตรงกัน</span>` : ""}</div>
+            <div class="tally">${it.mode === "choose" ? `<span class="modetag">รอเลือกแบบ</span>${LETTERS.map(L => `<span class="pickn ${t.picks[L] ? "has" : ""}">${L} ${t.picks[L] || 0}</span>`).join("")}` : `<span class="ok">✓ ${t.a}</span><span class="no">✕ ${t.r}</span>${it.pick ? `<span class="modetag ok">แบบที่เลือกไว้: ${esc(it.pick)}</span>` : ""}`}${st === "split" ? `<span class="split">เห็นไม่ตรงกัน</span>` : ""}</div>
             ${thread(it.key, { compact: true })}
           </div></div>`;
       }).join("")}</div>`).join("");
@@ -340,7 +361,7 @@ function viewAll(params) {
     <section class="intro"><h1>ภาพรวม</h1><p>ทุกชิ้น ทุกกล้อง พร้อมผลโหวตและความเห็นที่ผ่านมา</p></section>
     <div class="filters">
       <div>${chip("all", "ทุกกล้อง", f.cam, "cam")}${cams.map(c => chip(c.id, `${c.id} ${esc(c.name)}`, f.cam, "cam")).join("")}</div>
-      <div>${chip("all", "ทั้งหมด", f.status, "st")}${chip("approve", "ผ่าน", f.status, "st")}${chip("reject", "ไม่ผ่าน", f.status, "st")}${chip("split", "เห็นไม่ตรงกัน", f.status, "st")}${chip("none", "ยังไม่มีใครรีวิว", f.status, "st")}</div>
+      <div>${chip("all", "ทั้งหมด", f.status, "st")}${chip("approve", "ผ่าน", f.status, "st")}${chip("reject", "ไม่ผ่าน", f.status, "st")}${chip("split", "เห็นไม่ตรงกัน", f.status, "st")}${chip("chosen", "เลือกแบบแล้ว", f.status, "st")}${chip("none", "ยังไม่มีใครรีวิว", f.status, "st")}</div>
       <div class="row"><input id="q" type="search" placeholder="ค้นหา ชื่อไฟล์ / ความเห็น / คน" value="${esc(f.q)}">
         <button class="ghost" id="csv">ดาวน์โหลด CSV</button><button class="ghost" id="reload">โหลดใหม่</button></div>
     </div>
@@ -356,12 +377,12 @@ function viewAll(params) {
 }
 
 function downloadCsv() {
-  const rows = [["camera", "anomaly", "file", "approve", "reject", "verdicts", "comments"]];
+  const rows = [["camera", "anomaly", "file", "approve", "reject", "picks", "verdicts", "comments"]];
   for (const c of state.manifest.cameras) for (const it of c.items) {
     const t = tally(it.key), r = rec(it.key);
-    rows.push([c.id, it.anomaly || "", it.key, t.a, t.r,
-      [...r.verdicts.entries()].map(([w, v]) => `${w}:${VERDICT[v]}`).join("; "),
-      r.events.filter(e => e.comment || e.drawing).map(e => `${e.author}: ${e.comment}${e.drawing ? " [มีรูปวาด]" : ""}`).join(" | ")]);
+    rows.push([c.id, it.anomaly || "", it.key, t.a, t.r, Object.entries(t.picks).map(([L, n]) => `${L}:${n}`).join(" "),
+      [...r.verdicts.entries()].map(([w, v]) => `${w}:${vLabel(v)}`).join("; "),
+      r.events.filter(e => e.comment || e.drawing || e.choice).map(e => `${e.author}${e.choice ? " [เลือก " + e.choice + "]" : ""}: ${e.comment}${e.drawing ? " [มีรูปวาด]" : ""}`).join(" | ")]);
   }
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const a = document.createElement("a");

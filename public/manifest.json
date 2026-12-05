@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05 22:04",
+ "built": "2026-12-05 22:12",
  "cameras": [
   {
    "id": "CAM02",
@@ -10,20 +10,6 @@
    ],
    "summaries": [],
    "items": [
-    {
-     "key": "school2_hallway/CM02_001.jpg",
-     "folder": "school2_hallway",
-     "file": "CM02_001.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_001.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_001.jpg",
-     "size": 700914,
-     "mtime": 1796477251,
-     "anomaly": "CM02_001",
-     "num": "001",
-     "label": "CM02_001",
-     "title": "ใบหน้าเด็กชายที่กระจกห้องพักครู"
-    },
     {
      "key": "school2_hallway/CM02_002.jpg",
      "folder": "school2_hallway",
@@ -36,35 +22,9 @@
      "anomaly": "CM02_002",
      "num": "002",
      "label": "CM02_002",
-     "title": "เด็กชายแง้มประตูแอบมอง"
-    },
-    {
-     "key": "school2_hallway/CM02_003.jpg",
-     "folder": "school2_hallway",
-     "file": "CM02_003.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_003.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_003.jpg",
-     "size": 728666,
-     "mtime": 1796477252,
-     "anomaly": "CM02_003",
-     "num": "003",
-     "label": "CM02_003",
-     "title": "เด็กชายยืนหน้าบอร์ดประกาศ"
-    },
-    {
-     "key": "school2_hallway/CM02_004.jpg",
-     "folder": "school2_hallway",
-     "file": "CM02_004.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_004.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_004.jpg",
-     "size": 643616,
-     "mtime": 1796477254,
-     "anomaly": "CM02_004",
-     "num": "004",
-     "label": "CM02_004",
-     "title": "เด็กชายนั่งกอดเข่าตรงทางลงบันได"
+     "title": "เด็กชายแง้มประตูแอบมอง",
+     "mode": "approve",
+     "pick": "D"
     },
     {
      "key": "school2_hallway/CM02_005.jpg",
@@ -78,7 +38,8 @@
      "anomaly": "CM02_005",
      "num": "005",
      "label": "CM02_005",
-     "title": "รถเข็นโผล่กลางทางเดิน (QTE)"
+     "title": "รถเข็นโผล่กลางทางเดิน (QTE)",
+     "mode": "choose"
     },
     {
      "key": "school2_hallway/CM02_006.jpg",
@@ -92,7 +53,8 @@
      "anomaly": "CM02_006",
      "num": "006",
      "label": "CM02_006",
-     "title": "ประตูห้องเรียนเปิดเอง"
+     "title": "ประตูห้องเรียนเปิดเอง",
+     "mode": "choose"
     },
     {
      "key": "school2_hallway/CM02_007.jpg",
@@ -106,7 +68,8 @@
      "anomaly": "CM02_007",
      "num": "007",
      "label": "CM02_007",
-     "title": "ไฟห้องพักครูเปิด"
+     "title": "ไฟห้องพักครูเปิด",
+     "mode": "choose"
     },
     {
      "key": "school2_hallway/CM02_008.jpg",
@@ -120,21 +83,8 @@
      "anomaly": "CM02_008",
      "num": "008",
      "label": "CM02_008",
-     "title": "รอยขีดเขียนบนผนัง"
-    },
-    {
-     "key": "school2_hallway/CM02_009.jpg",
-     "folder": "school2_hallway",
-     "file": "CM02_009.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_009.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_009.jpg",
-     "size": 761864,
-     "mtime": 1796477257,
-     "anomaly": "CM02_009",
-     "num": "009",
-     "label": "CM02_009",
-     "title": "รองเท้านักเรียนวางหน้าประตู"
+     "title": "รอยขีดเขียนบนผนัง",
+     "mode": "choose"
     },
     {
      "key": "school2_hallway/CM02_010.jpg",
@@ -148,7 +98,8 @@
      "anomaly": "CM02_010",
      "num": "010",
      "label": "CM02_010",
-     "title": "บอร์ดประกาศเปลี่ยนไป"
+     "title": "บอร์ดประกาศเปลี่ยนไป",
+     "mode": "choose"
     },
     {
      "key": "school2_hallway/CM02_011.jpg",
@@ -162,7 +113,8 @@
      "anomaly": "CM02_011",
      "num": "011",
      "label": "CM02_011",
-     "title": "ประตูห้องพักครูกลายเป็นประตูทึบ"
+     "title": "ประตูห้องพักครูกลายเป็นประตูทึบ",
+     "mode": "choose"
     },
     {
      "key": "school2_hallway/CM02_012.jpg",
@@ -176,7 +128,9 @@
      "anomaly": "CM02_012",
      "num": "012",
      "label": "CM02_012",
-     "title": "สวิตช์ไฟหายไป"
+     "title": "สวิตช์ไฟหายไป",
+     "mode": "approve",
+     "pick": "A"
     },
     {
      "key": "school2_hallway/CM02_013.jpg",
@@ -190,35 +144,8 @@
      "anomaly": "CM02_013",
      "num": "013",
      "label": "CM02_013",
-     "title": "รอยเลือดลากมาจากทางบันได"
-    },
-    {
-     "key": "school2_hallway/CM02_014.jpg",
-     "folder": "school2_hallway",
-     "file": "CM02_014.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_014.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_014.jpg",
-     "size": 759902,
-     "mtime": 1796477259,
-     "anomaly": "CM02_014",
-     "num": "014",
-     "label": "CM02_014",
-     "title": "เด็กชายยืนก้มหน้ากลางทางเดิน (QTE)"
-    },
-    {
-     "key": "school2_hallway/CM02_015.jpg",
-     "folder": "school2_hallway",
-     "file": "CM02_015.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_015.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_015.jpg",
-     "size": 625693,
-     "mtime": 1796481717,
-     "anomaly": "CM02_015",
-     "num": "015",
-     "label": "CM02_015",
-     "title": "รอยเท้าเปียกเดินเข้าหากล้อง (QTE)"
+     "title": "รอยเลือดลากมาจากทางบันได",
+     "mode": "choose"
     }
    ]
   }
