@@ -324,7 +324,7 @@ function enableSwipe(card) {
 }
 
 document.addEventListener("keydown", e => {
-  if (!state.deck || !location.hash.startsWith("#/cam/") || $(".drawer")) return;
+  if (!state.deck || !location.hash.startsWith("#/cam/") || $(".drawer") || $("#coach")) return;
   if (e.target.closest("textarea, input, dialog")) {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.id === "cmt") { e.preventDefault(); decide(null); }
     return;
@@ -462,27 +462,81 @@ $("#importJson").onchange = async e => {
   } catch (err) { $("#settingsMsg").textContent = "ไฟล์ไม่ถูกต้อง: " + err.message; }
 };
 
-// ---------- tutorial ----------
-function showTutorial(after) {
-  const old = $("#tutorial"); if (old) old.remove();
-  const t = document.createElement("div");
-  t.id = "tutorial"; t.className = "tut";
-  t.innerHTML = `
-    <div class="tutbox">
-      <h2>วิธีรีวิว</h2>
-      <div class="tutdemo"><div class="democard"><span class="dstamp ok">ผ่าน</span><span class="dstamp no">ไม่ผ่าน</span></div></div>
-      <ol>
-        <li><b>ปัดการ์ดไปขวา</b> (หรือกด ✓ / ลูกศรขวา) = <span class="ok">ผ่าน</span><br><b>ปัดไปซ้าย</b> (หรือกด ✕ / ลูกศรซ้าย) = <span class="no">ไม่ผ่าน</span></li>
-        <li><b>ดับเบิลคลิก</b> (มือถือ: แตะสองครั้ง) ที่รูป หรือกดปุ่ม <b>⤢ ขยาย</b> = ขยายดู<br>กดรูปที่ขยายอีกครั้ง = ขนาดจริง เลื่อนดูรายละเอียดได้</li>
-        <li>ชิ้นที่ขึ้นว่า <span class="warn">รอเลือกแบบ</span> ให้กดปุ่ม <b>A B C D</b> ที่ต้องการ หรือแค่พิมพ์ความเห็นแล้วกด "ส่งแค่ความเห็น"</li>
-        <li><b>✏️ วาด / วง</b> = วาดลูกศร วงกลม หรือเส้น บอกว่าให้ย้ายหรือแก้ตรงไหน (วิดีโอ: หยุดที่เฟรมที่ต้องการก่อน)</li>
-        <li><b>ภาพรวม</b> (เมนูบนสุด) = ดูทุกชิ้นพร้อมผลโหวตและความเห็นของทุกคน</li>
-      </ol>
-      <button class="primary big" id="tutOk">เข้าใจแล้ว เริ่มเลย</button>
-      <p class="hint">เปิดดูอีกครั้งได้ที่ปุ่ม ? ด้านบน</p>
+// ---------- tutorial (coach marks on the real screen) ----------
+const TUT_STEPS = [
+  { sel: "#card", anim: "swipeR", title: "ปัดไปขวา = ผ่าน", text: "ลากการ์ดไปทางขวา (คอม: กดลูกศรขวา) ถ้าเห็นด้วยกับภาพนี้" },
+  { sel: "#card", anim: "swipeL", title: "ปัดไปซ้าย = ไม่ผ่าน", text: "ลากการ์ดไปทางซ้าย (คอม: กดลูกศรซ้าย) ถ้าภาพนี้ยังไม่ใช่" },
+  { sel: ".actions", anim: "tap", title: "หรือกดปุ่มแทน", text: "กด ✕ ไม่ผ่าน / ✓ ผ่าน ได้เลย ถ้าชิ้นไหนขึ้นว่า \"รอเลือกแบบ\" จะเป็นปุ่ม A B C D ให้เลือกแบบที่จะเอาแทน" },
+  { sel: ".card .media", anim: "tap2", title: "ดับเบิลคลิกที่รูป = ขยาย", text: "มือถือ: แตะสองครั้ง หรือกดปุ่ม ⤢ ขยาย มุมขวาบน กดรูปที่ขยายอีกครั้ง = ขนาดจริง เลื่อนดูรายละเอียดได้" },
+  { sel: "#bDraw", anim: "tap", title: "วาด / วง บอกจุดที่จะแก้", text: "วาดลูกศร วงกลม หรือเส้น เช่น ลูกศรบอกให้ย้ายไปทางไหน (วิดีโอ: หยุดที่เฟรมที่ต้องการก่อน)" },
+  { sel: "#cmt", anim: "tap", title: "พิมพ์ความเห็น", text: "ไม่บังคับ พิมพ์แล้วกดผ่าน/ไม่ผ่านพร้อมกัน หรือกด \"ส่งแค่ความเห็น\" ความเห็นของทุกคนจะขึ้นใต้การ์ด" },
+  { sel: "[data-nav=all]", anim: "tap", title: "ภาพรวม", text: "ดูทุกชิ้นพร้อมผลโหวตและความเห็นของทุกคนในที่เดียว" },
+  { sel: "#help", anim: "tap", title: "ดูวิธีใช้อีกครั้ง", text: "กดปุ่ม ? ตรงนี้ได้ตลอด พร้อมแล้วก็เริ่มรีวิวได้เลย" },
+];
+
+async function showTutorial(after) {
+  if ($("#coach")) return;
+  // the wizard points at the real card, so make sure a card is on screen
+  if (!location.hash.startsWith("#/cam/")) {
+    const cam = state.manifest.cameras.find(c => c.items.length);
+    if (!cam) { LS.set("ar.tut", 1); return after && after(); }
+    location.hash = "#/cam/" + cam.id;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  const steps = TUT_STEPS.filter(st => $(st.sel));
+  let i = 0;
+  const root = document.createElement("div");
+  root.id = "coach"; root.className = "coach";
+  root.innerHTML = `<div class="cblock"></div><div class="cspot"></div><div class="chand" hidden>👆</div>
+    <div class="ctip"><div class="cstep"></div><h3></h3><p></p>
+      <div class="cdots"></div>
+      <div class="crow"><button id="cSkip" class="ghost">ข้าม</button><span></span><button id="cBack" class="ghost">← ก่อนหน้า</button><button id="cNext" class="primary">ถัดไป →</button></div>
     </div>`;
-  document.body.appendChild(t);
-  $("#tutOk").onclick = () => { LS.set("ar.tut", 1); t.remove(); if (after) after(); };
+  document.body.appendChild(root);
+  const spot = $(".cspot", root), tip = $(".ctip", root), hand = $(".chand", root);
+  let clearAnim = () => {};
+
+  const finish = () => {
+    clearAnim(); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true);
+    root.remove(); LS.set("ar.tut", 1); if (after) after();
+  };
+  function place() {
+    const st = steps[i], el = $(st.sel); if (!el) return;
+    const r = el.getBoundingClientRect(), pad = 6;
+    Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
+    const tw = Math.min(340, innerWidth - 24);
+    tip.style.width = tw + "px";
+    const th = tip.offsetHeight;
+    let top = r.bottom + 14;
+    if (top + th > innerHeight - 8) top = Math.max(8, r.top - th - 14);
+    if (top < 8 || (r.top - th - 14 < 8 && r.bottom + 14 + th > innerHeight - 8)) top = Math.max(8, Math.min(innerHeight - th - 8, r.top + 12)); // no room either side: overlay on target
+    tip.style.top = top + "px";
+    tip.style.left = Math.max(12, Math.min(innerWidth - tw - 12, r.left + r.width / 2 - tw / 2)) + "px";
+    hand.style.left = r.left + r.width / 2 - 14 + "px"; hand.style.top = r.top + r.height / 2 - 10 + "px";
+  }
+  function show() {
+    clearAnim();
+    const st = steps[i], el = $(st.sel);
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    $(".cstep", root).textContent = `${i + 1} / ${steps.length}`;
+    $("h3", root).textContent = st.title; $("p", root).textContent = st.text;
+    $(".cdots", root).innerHTML = steps.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+    $("#cBack", root).hidden = i === 0;
+    $("#cNext", root).textContent = i === steps.length - 1 ? "เริ่มรีวิว" : "ถัดไป →";
+    $("#cSkip", root).hidden = i === steps.length - 1;
+    hand.hidden = false; hand.className = "chand h-" + st.anim;
+    const card = $("#card");
+    if (card && (st.anim === "swipeR" || st.anim === "swipeL")) {
+      card.classList.add("demo-" + st.anim);
+      clearAnim = () => card.classList.remove("demo-swipeR", "demo-swipeL");
+    } else clearAnim = () => {};
+    requestAnimationFrame(place);
+  }
+  $("#cNext", root).onclick = () => (i < steps.length - 1 ? (i++, show()) : finish());
+  $("#cBack", root).onclick = () => { if (i > 0) { i--; show(); } };
+  $("#cSkip", root).onclick = finish;
+  window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+  show();
 }
 $("#help").onclick = () => showTutorial();
 
