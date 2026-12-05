@@ -188,3 +188,12 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .mini.pick { color: var(--acc); border: 1px solid var(--acc); }
 .pickn { color: var(--dim); } .pickn.has { color: var(--acc); font-weight: 700; }
 .row-item.st-chosen { border-left-color: var(--acc); }
+
+/* expand */
+.card .media { position: relative; }
+.card .media img { cursor: zoom-in; }
+.expand { position: absolute; top: 8px; right: 8px; font-size: 13px; background: rgba(0,0,0,.65); border-color: rgba(255,255,255,.25); }
+.lb-body > img { cursor: zoom-in; }
+.lightbox.zoomed { display: block; overflow: auto; padding: 0; }
+.lightbox.zoomed .lb-body > img { max-width: none; max-height: none; cursor: zoom-out; }
+.lb-hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); color: var(--dim); font-size: 13px; background: rgba(0,0,0,.6); padding: 2px 12px; border-radius: 12px; pointer-events: none; }

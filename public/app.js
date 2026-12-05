@@ -116,12 +116,17 @@ document.addEventListener("click", e => {
 });
 function openLightbox(html) {
   const lb = $("#lightbox");
+  lb.classList.remove("zoomed");
   $(".lb-body", lb).innerHTML = html;
   lb.hidden = false;
 }
+function closeLightbox() { const lb = $("#lightbox"); lb.hidden = true; lb.classList.remove("zoomed"); $(".lb-body").innerHTML = ""; }
 $("#lightbox").addEventListener("click", e => {
-  if (e.target.closest(".lb-body img, .lb-body video, .lb-body .annot") && !e.target.closest(".lb-close")) return;
-  $("#lightbox").hidden = true; $(".lb-body").innerHTML = "";
+  if (e.target.closest(".lb-close")) return closeLightbox();
+  const img = e.target.closest(".lb-body > img");
+  if (img) { $("#lightbox").classList.toggle("zoomed"); return; } // tap the picture: 100% size, scroll to look around
+  if (e.target.closest(".lb-body video, .lb-body .annot, .lb-body .lbcap")) return;
+  closeLightbox();
 });
 
 // ---------- views ----------
@@ -189,7 +194,7 @@ function renderDeck() {
     <div class="card-wrap">
       <div class="card" id="card" data-type="${it.type}">
         <div class="stamp approve">ผ่าน</div><div class="stamp reject">ไม่ผ่าน</div>
-        <div class="media">${mediaHtml(it)}</div>
+        <div class="media">${mediaHtml(it)}<button class="expand" id="bExpand" title="ขยาย">⤢ ขยาย</button></div>
         <div class="cap">${itemTitle(it)}${modeTag}${mineTag}
           <div class="fname">${esc(it.key)}</div></div>
       </div>
@@ -232,7 +237,16 @@ function renderDeck() {
     $("#cmt").value = keep;
   };
   const del = $("#bDrawDel"); if (del) del.onclick = () => { const keep = $("#cmt").value; state.pending = null; renderDeck(); $("#cmt").value = keep; };
-  $(".card .media").addEventListener("dblclick", () => openLightbox(mediaHtml(it)));
+  const expand = () => {
+    const v = $(".card video"), t = v ? v.currentTime : 0;
+    if (v) v.pause();
+    openLightbox(it.type === "video" ? `<video src="${esc(it.media)}#t=${t.toFixed(2)}" controls autoplay loop playsinline></video>` : `<img src="${esc(it.media)}" alt="${esc(it.file)}" draggable="false">`);
+  };
+  $("#bExpand").onclick = e => { e.stopPropagation(); expand(); };
+  $("#card").addEventListener("click", e => {
+    if (it.type !== "image" || $("#card")._moved || e.target.closest(".cap, button")) return;
+    expand();
+  });
   if (it.mode !== "choose") enableSwipe($("#card"));
 }
 
@@ -283,7 +297,7 @@ function enableSwipe(card) {
       const r = e.target.getBoundingClientRect();
       if (e.clientY > r.bottom - 56) return; // leave the video controls alone
     }
-    x0 = e.clientX; y0 = e.clientY; dx = 0; id = e.pointerId;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; id = e.pointerId; card._moved = false;
     card.setPointerCapture(id); card.classList.add("dragging");
   });
   card.addEventListener("pointermove", e => {
@@ -297,7 +311,7 @@ function enableSwipe(card) {
   });
   const end = e => {
     if (x0 === null || e.pointerId !== id) return;
-    x0 = null; card.classList.remove("dragging");
+    x0 = null; card.classList.remove("dragging"); card._moved = Math.abs(dx) > 4;
     if (Math.abs(dx) > 110) { card.style.transform = ""; decide(dx > 0 ? "approve" : "reject"); }
     else {
       card.style.transform = ""; card.classList.remove("lean-approve", "lean-reject");
@@ -456,7 +470,7 @@ function route() {
   else if (parts[0] === "all") viewAll(params);
   else { state.deck = null; viewHome(); }
 }
-window.addEventListener("hashchange", () => { $("#lightbox").hidden = true; $(".lb-body").innerHTML = ""; route(); });
+window.addEventListener("hashchange", () => { closeLightbox(); route(); });
 
 async function boot(again) {
   $("#who").textContent = "…";
