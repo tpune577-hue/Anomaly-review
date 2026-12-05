@@ -1,5 +1,5 @@
 {
- "built": "2026-12-05 22:26",
+ "built": "2026-12-06 01:34",
  "cameras": [
   {
    "id": "CAM02",
@@ -27,19 +27,20 @@
      "pick": "D"
     },
     {
-     "key": "school2_hallway/CM02_005.jpg",
+     "key": "school2_hallway/CM02_005_video.mp4",
      "folder": "school2_hallway",
-     "file": "CM02_005.jpg",
-     "type": "image",
-     "media": "media/school2_hallway/CM02_005.jpg",
-     "thumb": "thumbs/school2_hallway/CM02_005.jpg",
-     "size": 740367,
-     "mtime": 1796477081,
+     "file": "CM02_005_video.mp4",
+     "type": "video",
+     "media": "media/school2_hallway/CM02_005_video.mp4",
+     "thumb": null,
+     "size": 6615093,
+     "mtime": 1796486350,
      "anomaly": "CM02_005",
      "num": "005",
-     "label": "CM02_005",
-     "title": "รถเข็นโผล่กลางทางเดิน (QTE)",
-     "mode": "choose"
+     "label": "video",
+     "title": "ลูกปิงปองกลิ้งมาจากสุดทางเดิน (QTE)",
+     "mode": "approve",
+     "pick": "วิดีโอ"
     },
     {
      "key": "school2_hallway/CM02_006.jpg",
