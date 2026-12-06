@@ -1,5 +1,5 @@
 {
- "built": "2026-12-06 02:14",
+ "built": "2026-12-06 10:04",
  "cameras": [
   {
    "id": "CAM02",
@@ -17,14 +17,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_002.jpg",
      "thumb": "thumbs/school2_hallway/CM02_002.jpg",
-     "size": 679905,
-     "mtime": 1796479113,
+     "size": 256028,
+     "mtime": 1796526292,
      "anomaly": "CM02_002",
      "num": "002",
      "label": "CM02_002",
-     "title": "เด็กชายแง้มประตูแอบมอง",
+     "title": "เด็กชายโผล่หัวที่กระจกเหนือประตู",
      "mode": "approve",
-     "pick": "D"
+     "pick": "โผล่เหนือประตู"
     },
     {
      "key": "school2_hallway/CM02_005_video.mp4",
