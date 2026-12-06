@@ -1,5 +1,5 @@
 {
- "built": "2026-12-06 14:03",
+ "built": "2026-12-06 14:23",
  "cameras": [
   {
    "id": "CAM02",
@@ -80,13 +80,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_008.jpg",
      "thumb": "thumbs/school2_hallway/CM02_008.jpg",
-     "size": 657291,
-     "mtime": 1796477086,
+     "size": 234917,
+     "mtime": 1796541796,
      "anomaly": "CM02_008",
      "num": "008",
      "label": "CM02_008",
-     "title": "รอยขีดเขียนบนผนัง",
-     "mode": "choose"
+     "title": "รอยขีดเขียนเล็กๆ บนผนัง",
+     "mode": "approve",
+     "pick": "A (รอยเล็ก)"
     },
     {
      "key": "school2_hallway/CM02_010.jpg",
