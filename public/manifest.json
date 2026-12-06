@@ -1,5 +1,5 @@
 {
- "built": "2026-12-06 10:04",
+ "built": "2026-12-06 12:37",
  "cameras": [
   {
    "id": "CAM02",
@@ -64,13 +64,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_007.jpg",
      "thumb": "thumbs/school2_hallway/CM02_007.jpg",
-     "size": 707532,
-     "mtime": 1796477084,
+     "size": 248152,
+     "mtime": 1796535458,
      "anomaly": "CM02_007",
      "num": "007",
      "label": "CM02_007",
-     "title": "ไฟห้องพักครูเปิด",
-     "mode": "choose"
+     "title": "ไฟสีขาวในห้องพักครูเปิด",
+     "mode": "approve",
+     "pick": "B (แสงขาว หรี่ลง)"
     },
     {
      "key": "school2_hallway/CM02_008.jpg",
@@ -94,13 +95,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_010.jpg",
      "thumb": "thumbs/school2_hallway/CM02_010.jpg",
-     "size": 687754,
-     "mtime": 1796477089,
+     "size": 272754,
+     "mtime": 1796532664,
      "anomaly": "CM02_010",
      "num": "010",
      "label": "CM02_010",
-     "title": "บอร์ดประกาศเปลี่ยนไป",
-     "mode": "choose"
+     "title": "รูปเด็กชายกับโน้ต \"มาเล่นกันเถอะ\" บนบอร์ด",
+     "mode": "approve",
+     "pick": "A + รูป/ลายมือ"
     },
     {
      "key": "school2_hallway/CM02_011.jpg",
@@ -140,13 +142,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_013.jpg",
      "thumb": "thumbs/school2_hallway/CM02_013.jpg",
-     "size": 653066,
-     "mtime": 1796477094,
+     "size": 275932,
+     "mtime": 1796535458,
      "anomaly": "CM02_013",
      "num": "013",
      "label": "CM02_013",
-     "title": "รอยเลือดลากมาจากทางบันได",
-     "mode": "choose"
+     "title": "รอยเลือดลากกับรอยเท้าในทางเดิน",
+     "mode": "approve",
+     "pick": "C (ย้ายเข้าไปในทางเดิน)"
     }
    ]
   }
