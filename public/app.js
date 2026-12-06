@@ -16,6 +16,7 @@ const state = {
   byItem: new Map(),   // key -> { events: [], verdicts: Map(author -> verdict) }
   deck: null,          // { cam, list, index, onlyTodo }
   filter: { cam: "all", status: "all", q: "" },
+  showApproved: LS.get("ar.showApproved", false), // approved items are hidden unless this is on
   pending: null,       // { key, drawing } drawn on the current card, sent with the next verdict/comment
 };
 
@@ -166,7 +167,7 @@ function viewDeck(camId, startKey) {
   if (!cam) return (location.hash = "#/");
   const onlyTodo = state.deck && state.deck.cam === camId ? state.deck.onlyTodo : false;
   const me = state.store.author();
-  const list = onlyTodo ? cam.items.filter(i => !rec(i.key).verdicts.has(me)) : cam.items.slice();
+  const list = cam.items.filter(i => (state.showApproved || status(i.key) !== "approve" || i.key === startKey) && (!onlyTodo || !rec(i.key).verdicts.has(me)));
   let idx = 0;
   if (startKey) { const k = list.findIndex(i => i.key === startKey); if (k >= 0) idx = k; }
   else if (state.deck && state.deck.cam === camId) idx = Math.min(state.deck.index, Math.max(0, list.length - 1));
@@ -177,10 +178,12 @@ function viewDeck(camId, startKey) {
 function renderDeck() {
   const d = state.deck, cam = camById(d.cam);
   const it = d.list[d.index];
+  const hiddenN = cam.items.filter(i => status(i.key) === "approve").length;
   const sums = cam.summaries.map((s, i) => `<button class="ghost" data-sum="${i}">หน้าสรุป${cam.summaries.length > 1 ? " " + (i + 1) : ""}</button>`).join("");
   let body;
   if (!it) {
-    body = `<div class="done"><h2>${d.onlyTodo ? "รีวิวครบทุกชิ้นแล้ว 🎉" : d.list.length ? "ถึงชิ้นสุดท้ายแล้ว" : "ไม่มีไฟล์"}</h2>
+    body = `<div class="done"><h2>${d.onlyTodo ? "รีวิวครบทุกชิ้นแล้ว 🎉" : d.list.length ? "ถึงชิ้นสุดท้ายแล้ว" : hiddenN ? "ไม่เหลือชิ้นที่ต้องรีวิว 🎉" : "ไม่มีไฟล์"}</h2>
+      ${hiddenN && !state.showApproved ? `<p class="hint">ซ่อนชิ้นที่ผ่านแล้วไว้ ${hiddenN} ชิ้น</p>` : ""}
       ${d.list.length && !d.onlyTodo ? `<p><button class="ghost" id="bRestart">เริ่มจากชิ้นแรกอีกครั้ง</button></p>` : ""}
       <p><a href="#/all?cam=${esc(cam.id)}">ดูภาพรวมของ ${esc(cam.id)}</a></p></div>`;
   } else {
@@ -216,9 +219,11 @@ function renderDeck() {
       <a href="#/" class="ghost">← กล้อง</a>
       <h2>${esc(cam.id)} ${esc(cam.name)}</h2>
       <span class="prog">${d.list.length ? d.index + 1 : 0}/${d.list.length}</span>
+      <label class="todo"><input type="checkbox" id="showAppr" ${state.showApproved ? "checked" : ""}> แสดงที่ผ่านแล้ว${hiddenN ? ` (${hiddenN})` : ""}</label>
       <label class="todo"><input type="checkbox" id="onlyTodo" ${d.onlyTodo ? "checked" : ""}> เฉพาะที่ฉันยังไม่รีวิว</label>
       ${sums}
     </div>${body}`;
+  $("#showAppr").onchange = e => { state.showApproved = e.target.checked; LS.set("ar.showApproved", state.showApproved); viewDeck(cam.id); };
   $("#onlyTodo").onchange = e => { state.deck.onlyTodo = e.target.checked; state.deck.index = 0; viewDeck(cam.id); };
   document.querySelectorAll("[data-sum]").forEach(b => b.onclick = () => openLightbox(mediaHtml(cam.summaries[+b.dataset.sum])));
   if (!it) { const r = $("#bRestart"); if (r) r.onclick = () => { d.index = 0; renderDeck(); }; return; }
@@ -345,12 +350,13 @@ function viewAll(params) {
   const cams = state.manifest.cameras;
   const chip = (val, label, cur, attr) => `<button class="fchip ${cur === val ? "on" : ""}" data-${attr}="${esc(val)}">${label}</button>`;
   const q = f.q.toLowerCase();
-  let total = 0;
+  let total = 0, hiddenApproved = 0;
   const sections = cams.filter(c => f.cam === "all" || c.id === f.cam).map(c => {
     const groups = new Map();
     for (const it of c.items) {
       const st = status(it.key);
       if (f.status !== "all" && st !== f.status) continue;
+      if (f.status === "all" && !state.showApproved && st === "approve") { hiddenApproved++; continue; }
       if (q && !(`${it.key} ${it.title} ${it.label} ` + rec(it.key).events.map(e => e.comment + " " + e.author).join(" ")).toLowerCase().includes(q)) continue;
       const g = it.anomaly || "อื่นๆ";
       if (!groups.has(g)) groups.set(g, []);
@@ -378,15 +384,16 @@ function viewAll(params) {
       <div>${chip("all", "ทุกกล้อง", f.cam, "cam")}${cams.map(c => chip(c.id, `${c.id} ${esc(c.name)}`, f.cam, "cam")).join("")}</div>
       <div>${chip("all", "ทั้งหมด", f.status, "st")}${chip("approve", "ผ่าน", f.status, "st")}${chip("reject", "ไม่ผ่าน", f.status, "st")}${chip("split", "เห็นไม่ตรงกัน", f.status, "st")}${chip("chosen", "เลือกแบบแล้ว", f.status, "st")}${chip("none", "ยังไม่มีใครรีวิว", f.status, "st")}</div>
       <div class="row"><input id="q" type="search" placeholder="ค้นหา ชื่อไฟล์ / ความเห็น / คน" value="${esc(f.q)}">
-        <button class="ghost" id="csv">ดาวน์โหลด CSV</button><button class="ghost" id="reload">โหลดใหม่</button></div>
+        <label class="todo"><input type="checkbox" id="showAppr" ${state.showApproved ? "checked" : ""}> แสดงที่ผ่านแล้ว</label><button class="ghost" id="csv">ดาวน์โหลด CSV</button><button class="ghost" id="reload">โหลดใหม่</button></div>
     </div>
-    <p class="count">${total} ชิ้น</p>
+    <p class="count">${total} ชิ้น${hiddenApproved ? ` · ซ่อนที่ผ่านแล้ว ${hiddenApproved} ชิ้น` : ""}</p>
     ${sections || `<p class="empty">ไม่มีชิ้นที่ตรงกับตัวกรอง</p>`}`;
   document.querySelectorAll("[data-cam]").forEach(b => b.onclick = () => { f.cam = b.dataset.cam; history.replaceState(null, "", "#/all"); viewAll(new URLSearchParams()); });
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { f.status = b.dataset.st; viewAll(new URLSearchParams()); });
   const qi = $("#q");
   qi.oninput = () => { f.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { viewAll(new URLSearchParams()); const n = $("#q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $("#csv").onclick = downloadCsv;
+  $("#showAppr").onchange = e => { state.showApproved = e.target.checked; LS.set("ar.showApproved", state.showApproved); viewAll(new URLSearchParams()); };
   $("#reload").onclick = async () => { if (await refresh()) { toast("โหลดใหม่แล้ว"); viewAll(new URLSearchParams()); } };
   lazyVideos($("#view"));
 }
