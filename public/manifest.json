@@ -1,5 +1,5 @@
 {
- "built": "2026-12-06 14:23",
+ "built": "2026-12-06 15:07",
  "cameras": [
   {
    "id": "CAM02",
@@ -49,13 +49,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_006.jpg",
      "thumb": "thumbs/school2_hallway/CM02_006.jpg",
-     "size": 726677,
-     "mtime": 1796477256,
+     "size": 261829,
+     "mtime": 1796544445,
      "anomaly": "CM02_006",
      "num": "006",
      "label": "CM02_006",
-     "title": "ประตูห้องเรียนเปิดเอง",
-     "mode": "choose"
+     "title": "ประตูแรกซ้ายมือแง้มเอง",
+     "mode": "approve",
+     "pick": "แง้มออกมา (ประตูแรกซ้าย)"
     },
     {
      "key": "school2_hallway/CM02_007.jpg",
@@ -90,6 +91,22 @@
      "pick": "A (รอยเล็ก)"
     },
     {
+     "key": "school2_hallway/CM02_009.jpg",
+     "folder": "school2_hallway",
+     "file": "CM02_009.jpg",
+     "type": "image",
+     "media": "media/school2_hallway/CM02_009.jpg",
+     "thumb": "thumbs/school2_hallway/CM02_009.jpg",
+     "size": 269706,
+     "mtime": 1796544445,
+     "anomaly": "CM02_009",
+     "num": "009",
+     "label": "CM02_009",
+     "title": "รองเท้านักเรียนถูกทิ้งไว้หน้าประตู",
+     "mode": "approve",
+     "pick": "รองเท้าที่ส่งมา"
+    },
+    {
      "key": "school2_hallway/CM02_010.jpg",
      "folder": "school2_hallway",
      "file": "CM02_010.jpg",
@@ -112,13 +129,14 @@
      "type": "image",
      "media": "media/school2_hallway/CM02_011.jpg",
      "thumb": "thumbs/school2_hallway/CM02_011.jpg",
-     "size": 725731,
-     "mtime": 1796477091,
+     "size": 265079,
+     "mtime": 1796544445,
      "anomaly": "CM02_011",
      "num": "011",
      "label": "CM02_011",
-     "title": "ประตูห้องพักครูกลายเป็นประตูทึบ",
-     "mode": "choose"
+     "title": "ประตูบานถัดไปกลายเป็นประตูทึบ",
+     "mode": "approve",
+     "pick": "ประตูบานถัดไป"
     },
     {
      "key": "school2_hallway/CM02_012.jpg",
@@ -151,6 +169,22 @@
      "title": "รอยเลือดลากกับรอยเท้าในทางเดิน",
      "mode": "approve",
      "pick": "C (ย้ายเข้าไปในทางเดิน)"
+    },
+    {
+     "key": "school2_hallway/CM02_015_video.mp4",
+     "folder": "school2_hallway",
+     "file": "CM02_015_video.mp4",
+     "type": "video",
+     "media": "media/school2_hallway/CM02_015_video.mp4",
+     "thumb": null,
+     "size": 2458301,
+     "mtime": 1796544445,
+     "anomaly": "CM02_015",
+     "num": "015",
+     "label": "video",
+     "title": "รอยเท้าเปียกเดินเข้าหากล้อง (QTE)",
+     "mode": "approve",
+     "pick": "วิดีโอ (แบบ A)"
     }
    ]
   }
