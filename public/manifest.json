@@ -1,5 +1,5 @@
 {
- "built": "2026-12-07 10:24",
+ "built": "2026-12-07 10:29",
  "cameras": [
   {
    "id": "CAM02",
@@ -303,6 +303,22 @@
      "label": "CM05_010",
      "title": "ประตูม้วนทางเข้าขึ้นสนิม",
      "mode": "choose"
+    },
+    {
+     "key": "school2_canteen/CM05_011.jpg",
+     "folder": "school2_canteen",
+     "file": "CM05_011.jpg",
+     "type": "image",
+     "media": "media/school2_canteen/CM05_011.jpg",
+     "thumb": "thumbs/school2_canteen/CM05_011.jpg",
+     "size": 223094,
+     "mtime": 1796614159,
+     "anomaly": "CM05_011",
+     "num": "011",
+     "label": "CM05_011",
+     "title": "เด็กชายนั่งกินข้าวคนเดียว",
+     "mode": "approve",
+     "pick": "A"
     },
     {
      "key": "school2_canteen/CM05_012.jpg",
